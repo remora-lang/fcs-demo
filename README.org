@@ -11,14 +11,14 @@ Three sections:
 
 * The container (Dockerfile)
 
-Regular build:
+Regular build: copy Dockerfile-nondraper to Dockerfile
 
 #+begin_src sh
 podman build --format docker -t fcs-demo .
 #+end_src
 
 
-To build at Draper:
+To build at Draper: copy Dockerfile-draper to Dockerfile
 #+begin_src sh
 TMPDIR=/home/gts3242/tmp podman build --format docker  --build-arg HTTP_PROXY="http://proxyvip.draper.com:3128" --build-arg HTTPS_PROXY="http://proxyvip.draper.com:3128" --build-arg NO_PROXY="localhost,127.0.0.1,*.draper.com" -t fcs-demo .
 #+end_src
