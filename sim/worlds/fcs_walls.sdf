@@ -1,0 +1,274 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  fcs_walls: a 30 m x 30 m walled arena for the PX4 x500 FPV demo.
+
+  Gazebo frame is ENU (x = east, y = north). The quadcopter spawns at the
+  origin facing east, toward the red wall 8 m ahead. Other features: a blue
+  and a green corridor wall, a yellow wall in the south-west, a low orange
+  wall to fly over (1.2 m), a purple wall with a 2 m x 2 m archway to fly
+  through, white pillars, wooden crates and a 3 m floor grid.
+
+  An overhead camera publishes a top-down map view on /overview/image.
+  Shadows are off: software (CPU) rendering in a container is too slow with them.
+-->
+<sdf version="1.9">
+  <world name="fcs_walls">
+    <physics type="ode">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+      <real_time_update_rate>250</real_time_update_rate>
+    </physics>
+    <gravity>0 0 -9.8</gravity>
+    <magnetic_field>6e-06 2.3e-05 -4.2e-05</magnetic_field>
+    <atmosphere type="adiabatic"/>
+    <scene>
+      <grid>false</grid>
+      <ambient>0.5 0.5 0.5 1</ambient>
+      <background>0.62 0.78 0.92 1</background>
+      <shadows>false</shadows>
+    </scene>
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>47.397971057728974</latitude_deg>
+      <longitude_deg>8.546163739800146</longitude_deg>
+      <elevation>0</elevation>
+    </spherical_coordinates>
+
+    <light name="sun" type="directional">
+      <pose>0 0 50 0 0 0</pose>
+      <cast_shadows>false</cast_shadows>
+      <intensity>1</intensity>
+      <direction>-0.4 0.3 -0.85</direction>
+      <diffuse>0.9 0.9 0.9 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+        </collision>
+        <visual name="visual">
+          <geometry><plane><normal>0 0 1</normal><size>200 200</size></plane></geometry>
+          <material>
+            <ambient>0.55 0.56 0.55 1</ambient>
+            <diffuse>0.55 0.56 0.55 1</diffuse>
+            <specular>0.05 0.05 0.05 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="floor_grid">
+      <static>true</static>
+      <link name="link">
+        <visual name="l0"><pose>0 -12.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l1"><pose>-12.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l2"><pose>0 -9.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l3"><pose>-9.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l4"><pose>0 -6.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l5"><pose>-6.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l6"><pose>0 -3.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l7"><pose>-3.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l8"><pose>0 0.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l9"><pose>0.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l10"><pose>0 3.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l11"><pose>3.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l12"><pose>0 6.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l13"><pose>6.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l14"><pose>0 9.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l15"><pose>9.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l16"><pose>0 12.0 0.005 0 0 0</pose><geometry><box><size>30.0 0.06 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+        <visual name="l17"><pose>12.0 0 0.005 0 0 0</pose><geometry><box><size>0.06 30.0 0.01</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+
+    <model name="wall_north">
+      <static>true</static>
+      <pose>0.0 15.0 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>30.3 0.3 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>30.3 0.3 3.0</size></box></geometry><material><ambient>0.72 0.7 0.66 1</ambient><diffuse>0.72 0.7 0.66 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_south">
+      <static>true</static>
+      <pose>0.0 -15.0 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>30.3 0.3 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>30.3 0.3 3.0</size></box></geometry><material><ambient>0.72 0.7 0.66 1</ambient><diffuse>0.72 0.7 0.66 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_east">
+      <static>true</static>
+      <pose>15.0 0.0 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 30.0 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 30.0 3.0</size></box></geometry><material><ambient>0.72 0.7 0.66 1</ambient><diffuse>0.72 0.7 0.66 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_west">
+      <static>true</static>
+      <pose>-15.0 0.0 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 30.0 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 30.0 3.0</size></box></geometry><material><ambient>0.72 0.7 0.66 1</ambient><diffuse>0.72 0.7 0.66 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_red">
+      <static>true</static>
+      <pose>8 0.0 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 10 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 10 3.0</size></box></geometry><material><ambient>0.8 0.15 0.12 1</ambient><diffuse>0.8 0.15 0.12 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_blue">
+      <static>true</static>
+      <pose>-6.0 8 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>18.0 0.3 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>18.0 0.3 3.0</size></box></geometry><material><ambient>0.15 0.35 0.85 1</ambient><diffuse>0.15 0.35 0.85 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_green">
+      <static>true</static>
+      <pose>6.0 -7 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>18.0 0.3 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>18.0 0.3 3.0</size></box></geometry><material><ambient>0.15 0.65 0.25 1</ambient><diffuse>0.15 0.65 0.25 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_yellow">
+      <static>true</static>
+      <pose>-7 -8.5 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 13.0 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 13.0 3.0</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="wall_orange_low">
+      <static>true</static>
+      <pose>10 11.5 0.6 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 7.0 1.2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 7.0 1.2</size></box></geometry><material><ambient>0.95 0.5 0.1 1</ambient><diffuse>0.95 0.5 0.1 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="arch_left">
+      <static>true</static>
+      <pose>0 9.25 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 2.5 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 2.5 3.0</size></box></geometry><material><ambient>0.55 0.25 0.75 1</ambient><diffuse>0.55 0.25 0.75 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="arch_right">
+      <static>true</static>
+      <pose>0 13.75 1.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 2.5 3.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 2.5 3.0</size></box></geometry><material><ambient>0.55 0.25 0.75 1</ambient><diffuse>0.55 0.25 0.75 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="arch_lintel">
+      <static>true</static>
+      <pose>0 11.5 2.5 0 0 0.0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.3 2.0 1.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.3 2.0 1.0</size></box></geometry><material><ambient>0.55 0.25 0.75 1</ambient><diffuse>0.55 0.25 0.75 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="pillar_1">
+      <static>true</static>
+      <pose>10 3 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="pillar_2">
+      <static>true</static>
+      <pose>10 -3 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="pillar_3">
+      <static>true</static>
+      <pose>-4 3 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="pillar_4">
+      <static>true</static>
+      <pose>-11 -11 1.5 0 0 0</pose>
+      <link name="link">
+        <collision name="collision"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry></collision>
+        <visual name="visual"><geometry><cylinder><radius>0.4</radius><length>3.0</length></cylinder></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="crate_1">
+      <static>true</static>
+      <pose>3 -3 0.4 0 0 0.3</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.8 0.8 0.8</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.8 0.8 0.8</size></box></geometry><material><ambient>0.55 0.38 0.2 1</ambient><diffuse>0.55 0.38 0.2 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="crate_2">
+      <static>true</static>
+      <pose>-3 -4 0.5 0 0 0.7</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>1.0 1.0 1.0</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>1.0 1.0 1.0</size></box></geometry><material><ambient>0.55 0.38 0.2 1</ambient><diffuse>0.55 0.38 0.2 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="crate_3">
+      <static>true</static>
+      <pose>12 -11 0.6 0 0 0.2</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>1.2 1.2 1.2</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>1.2 1.2 1.2</size></box></geometry><material><ambient>0.55 0.38 0.2 1</ambient><diffuse>0.55 0.38 0.2 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+    <model name="crate_4">
+      <static>true</static>
+      <pose>-11 12 0.4 0 0 1.1</pose>
+      <link name="link">
+        <collision name="collision"><geometry><box><size>0.8 0.8 0.8</size></box></geometry></collision>
+        <visual name="visual"><geometry><box><size>0.8 0.8 0.8</size></box></geometry><material><ambient>0.55 0.38 0.2 1</ambient><diffuse>0.55 0.38 0.2 1</diffuse><specular>0.1 0.1 0.1 1</specular></material></visual>
+      </link>
+    </model>
+
+    <!-- Fixed overhead camera: top-down map view, north up, east right. -->
+    <model name="overview_camera">
+      <static>true</static>
+      <pose>0 0 32 0 1.5708 1.5708</pose>
+      <link name="link">
+        <sensor name="overview" type="camera">
+          <topic>overview/image</topic>
+          <always_on>1</always_on>
+          <update_rate>5</update_rate>
+          <camera>
+            <horizontal_fov>0.98</horizontal_fov>
+            <image><width>480</width><height>480</height><format>R8G8B8</format></image>
+            <clip><near>1</near><far>100</far></clip>
+          </camera>
+        </sensor>
+      </link>
+    </model>
+
+    <!-- The quadcopter. PX4 attaches to it by name (PX4_GZ_MODEL_NAME). -->
+    <include>
+      <uri>model://x500_fpv</uri>
+      <name>x500_fpv_0</name>
+      <pose>0 0 0 0 0 0</pose>
+    </include>
+  </world>
+</sdf>

@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FCS Demo Flight Console</title>
+<style>
+  :root {
+    --bg: #0f1216; --panel: #171b21; --panel-2: #1e232b; --line: #2a313b;
+    --text: #e6e9ee; --muted: #8b95a3; --accent: #4cc2ff; --ok: #3ecf8e;
+    --warn: #f5b942; --bad: #ff5d5d; --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+    font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+    border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; font-weight: 600; letter-spacing: .2px; }
+  .badge { padding: 3px 10px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line);
+    font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .badge.ok { color: var(--ok); border-color: color-mix(in srgb, var(--ok) 40%, transparent); }
+  .badge.warn { color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .badge.bad { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 40%, transparent); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; padding: 16px;
+    height: calc(100% - 50px); }
+
+  /* Video */
+  .video { position: relative; background: #000; border-radius: var(--radius); overflow: hidden;
+    border: 1px solid var(--line); min-height: 240px; display: flex; align-items: center; justify-content: center; }
+  .video > img.fpv { width: 100%; height: 100%; object-fit: contain; display: block; }
+  .nosignal { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    color: var(--muted); font-size: 15px; letter-spacing: 1px; background: #050607; }
+  .hud { position: absolute; left: 12px; right: 12px; top: 12px; display: flex; justify-content: space-between;
+    pointer-events: none; gap: 8px; }
+  .hud .box { background: rgba(0,0,0,.55); border-radius: 8px; padding: 6px 10px; font-variant-numeric: tabular-nums;
+    font-size: 13px; backdrop-filter: blur(4px); }
+  .hud .big { font-size: 22px; font-weight: 600; }
+  .hud .lbl { color: #aab3bf; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; }
+  .crosshair { position: absolute; left: 50%; top: 50%; width: 36px; height: 36px; margin: -18px 0 0 -18px;
+    pointer-events: none; opacity: .6; }
+  .minimap { position: absolute; right: 12px; bottom: 12px; width: 26%; min-width: 150px; max-width: 280px;
+    aspect-ratio: 1; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,.25);
+    background: #000; cursor: pointer; }
+  .minimap img { width: 100%; height: 100%; display: block; }
+  .minimap .tag { position: absolute; left: 6px; top: 4px; font-size: 10px; color: #fff; opacity: .8;
+    text-shadow: 0 1px 2px #000; letter-spacing: .5px; }
+  .minimap.hidden { display: none; }
+
+  /* Side panel */
+  aside { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px; }
+  .card h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted);
+    margin: 0 0 10px; font-weight: 600; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  button { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 6px; cursor: pointer; transition: background .12s, border-color .12s; }
+  button:hover { border-color: var(--accent); }
+  button:active { transform: translateY(1px); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  button.primary { background: color-mix(in srgb, var(--accent) 22%, var(--panel-2)); border-color: var(--accent); }
+  button.danger { background: color-mix(in srgb, var(--bad) 22%, var(--panel-2)); border-color: var(--bad); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  input[type=range] { flex: 1; accent-color: var(--accent); }
+  .sticks { display: flex; justify-content: space-between; gap: 12px; }
+  .stick { width: 130px; height: 130px; border-radius: 50%; background: var(--panel-2); border: 1px solid var(--line);
+    position: relative; touch-action: none; user-select: none; }
+  .stick::before, .stick::after { content: ""; position: absolute; background: var(--line); }
+  .stick::before { left: 50%; top: 10%; bottom: 10%; width: 1px; }
+  .stick::after { top: 50%; left: 10%; right: 10%; height: 1px; }
+  .knob { position: absolute; width: 44px; height: 44px; border-radius: 50%; left: 50%; top: 50%;
+    margin: -22px 0 0 -22px; background: var(--accent); opacity: .85; z-index: 1; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
+  .stick-label { text-align: center; color: var(--muted); font-size: 11px; margin-top: 6px; }
+  .keys { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 12.5px; color: var(--muted); }
+  kbd { font: 11px ui-monospace, Menlo, monospace; background: var(--panel-2); border: 1px solid var(--line);
+    border-bottom-width: 2px; border-radius: 4px; padding: 1px 5px; color: var(--text); }
+  .telemetry { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; font-variant-numeric: tabular-nums; }
+  .telemetry div span { color: var(--muted); font-size: 11px; display: block; }
+  .log { font: 12px ui-monospace, Menlo, monospace; max-height: 150px; overflow: auto; display: flex;
+    flex-direction: column-reverse; gap: 2px; }
+  .log .warn { color: var(--warn); }
+  .log time { color: var(--muted); margin-right: 6px; }
+  .input-ind { font-size: 11px; color: var(--muted); }
+  .input-ind.active { color: var(--ok); }
+
+  /* ---------------------------------------------------------- narrow screens (keep last) */
+  @media (max-width: 960px) {
+    main { grid-template-columns: minmax(0, 1fr); height: auto; }
+    .video { aspect-ratio: 4 / 3; }
+  }
+  @media (max-width: 520px) {
+    main { padding: 12px 16px; }
+    .hud .big { font-size: 16px; }
+    .stick { width: 110px; height: 110px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>FCS Demo · x500 FPV</h1>
+  <span id="b-conn" class="badge bad">PX4: offline</span>
+  <span id="b-arm" class="badge">Disarmed</span>
+  <span id="b-mode" class="badge">Mode: –</span>
+  <span id="b-fs" class="badge bad" hidden>FAILSAFE</span>
+</header>
+<main>
+  <section class="video" id="video">
+    <img class="fpv" id="fpv" alt="Onboard camera stream">
+    <div class="nosignal" id="nosignal">NO CAMERA SIGNAL</div>
+    <svg class="crosshair" viewBox="0 0 36 36" aria-hidden="true">
+      <path d="M18 4v9M18 23v9M4 18h9M23 18h9" stroke="#fff" stroke-width="1.5" fill="none"/>
+    </svg>
+    <div class="hud">
+      <div class="box"><div class="lbl">Altitude</div><div class="big" id="h-alt">–</div></div>
+      <div class="box" style="text-align:center"><div class="lbl">Heading</div><div class="big" id="h-hdg">–</div></div>
+      <div class="box" style="text-align:right"><div class="lbl">Speed</div><div class="big" id="h-spd">–</div></div>
+    </div>
+    <div class="minimap" id="minimap" title="Overhead view (north up). Click or press M to hide.">
+      <img id="overview" alt="Overhead camera">
+      <svg id="marker" viewBox="0 0 480 480" aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%">
+        <g id="marker-g" visibility="hidden">
+          <circle r="11" fill="none" stroke="#4cc2ff" stroke-width="2.5"/>
+          <path d="M0,-22 L7,-9 L-7,-9 Z" fill="#4cc2ff"/>
+        </g>
+      </svg>
+      <div class="tag">OVERHEAD · N↑</div>
+    </div>
+  </section>
+
+  <aside>
+    <div class="card">
+      <h2>Flight</h2>
+      <div class="grid3">
+        <button class="primary" data-action="takeoff" title="T">Take off</button>
+        <button data-action="hold" title="H">Hold</button>
+        <button class="primary" data-action="land" title="L">Land</button>
+        <button data-action="arm">Arm</button>
+        <button data-action="disarm">Disarm</button>
+        <button class="danger" data-action="kill" title="Force-disarm immediately, even in the air">Kill</button>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label for="speed" style="color:var(--muted);font-size:12px">Speed</label>
+        <input type="range" id="speed" min="10" max="100" step="5" value="50">
+        <span id="speed-val" style="width:3.2em;text-align:right;font-variant-numeric:tabular-nums">50%</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Sticks <span class="input-ind" id="input-ind">· idle</span></h2>
+      <div class="sticks">
+        <div>
+          <div class="stick" id="stick-left"><div class="knob"></div></div>
+          <div class="stick-label">Climb / Yaw</div>
+        </div>
+        <div>
+          <div class="stick" id="stick-right"><div class="knob"></div></div>
+          <div class="stick-label">Forward / Strafe</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Keyboard &amp; gamepad</h2>
+      <div class="keys">
+        <span><kbd>W</kbd><kbd>S</kbd></span><span>forward / back</span>
+        <span><kbd>A</kbd><kbd>D</kbd></span><span>strafe left / right</span>
+        <span><kbd>↑</kbd><kbd>↓</kbd> <kbd>R</kbd><kbd>F</kbd></span><span>climb / descend</span>
+        <span><kbd>←</kbd><kbd>→</kbd> <kbd>Q</kbd><kbd>E</kbd></span><span>yaw left / right</span>
+        <span><kbd>T</kbd> <kbd>L</kbd> <kbd>H</kbd></span><span>take off / land / hold</span>
+        <span><kbd>M</kbd></span><span>toggle overhead map</span>
+        <span>🎮</span><span>gamepad, mode 2 (left: climb/yaw, right: move)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Telemetry</h2>
+      <div class="telemetry">
+        <div><span>North</span><b id="t-n">–</b></div>
+        <div><span>East</span><b id="t-e">–</b></div>
+        <div><span>Climb rate</span><b id="t-vz">–</b></div>
+        <div><span>State</span><b id="t-state">–</b></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Events</h2>
+      <div class="log" id="log"></div>
+    </div>
+  </aside>
+</main>
+
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const clamp = (v) => Math.max(-1, Math.min(1, v));
+  const fmt = (v, d = 1) => (v === undefined || v === null || Number.isNaN(v)) ? '–' : v.toFixed(d);
+
+  // ---------------------------------------------------------------- camera streams
+  function attachStream(img, url) {
+    const connect = () => { img.src = url + '?t=' + Date.now(); };
+    img.addEventListener('error', () => setTimeout(connect, 1000));
+    connect();
+    return connect;
+  }
+  const reconnectFpv = attachStream($('fpv'), '/stream/fpv.mjpg');
+  const reconnectOverview = attachStream($('overview'), '/stream/overview.mjpg');
+  const minimap = $('minimap');
+  const toggleMap = () => minimap.classList.toggle('hidden');
+  minimap.addEventListener('click', toggleMap);
+
+  // ---------------------------------------------------------------- commands
+  async function command(action) {
+    try {
+      const r = await fetch('/api/command', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action }) });
+      const j = await r.json();
+      if (!j.ok) addLocalEvent('warn', j.message);
+    } catch (e) { addLocalEvent('warn', 'Command failed: ' + e); }
+  }
+  document.querySelectorAll('button[data-action]').forEach((b) =>
+    b.addEventListener('click', () => {
+      if (b.dataset.action === 'kill' && !confirm('Force-disarm the motors? The drone will fall if airborne.')) return;
+      command(b.dataset.action);
+    }));
+
+  const speed = $('speed');
+  const speedVal = $('speed-val');
+  speed.addEventListener('input', () => { speedVal.textContent = speed.value + '%'; });
+
+  // ---------------------------------------------------------------- inputs
+  const keys = new Set();
+  const KEYMAP = ['w','s','a','d','q','e','r','f','arrowup','arrowdown','arrowleft','arrowright'];
+  window.addEventListener('keydown', (ev) => {
+    if (ev.target.tagName === 'INPUT' && ev.target.type !== 'range') return;
+    const k = ev.key.toLowerCase();
+    if (KEYMAP.includes(k)) { keys.add(k); ev.preventDefault(); return; }
+    if (ev.repeat) return;
+    if (k === 't') command('takeoff');
+    else if (k === 'l') command('land');
+    else if (k === 'h') command('hold');
+    else if (k === 'm') toggleMap();
+  });
+  window.addEventListener('keyup', (ev) => keys.delete(ev.key.toLowerCase()));
+  window.addEventListener('blur', () => keys.clear());
+
+  function keyboardInput() {
+    const k = (a) => keys.has(a) ? 1 : 0;
+    return {
+      forward: k('w') - k('s'),
+      right: k('d') - k('a'),
+      up: k('r') + k('arrowup') - k('f') - k('arrowdown'),
+      yaw: k('e') + k('arrowright') - k('q') - k('arrowleft'),
+    };
+  }
+
+  // Virtual sticks (pointer events: mouse, touch, pen).
+  function makeStick(el) {
+    const knob = el.querySelector('.knob');
+    const state = { x: 0, y: 0, id: null };
+    const update = (ev) => {
+      const r = el.getBoundingClientRect();
+      const rad = r.width / 2;
+      let x = (ev.clientX - r.left - rad) / (rad - 22);
+      let y = (ev.clientY - r.top - rad) / (rad - 22);
+      const m = Math.hypot(x, y);
+      if (m > 1) { x /= m; y /= m; }
+      state.x = x; state.y = -y;
+      knob.style.transform = `translate(${x * (rad - 22)}px, ${y * (rad - 22)}px)`;
+    };
+    const release = () => { state.x = 0; state.y = 0; state.id = null; knob.style.transform = ''; };
+    el.addEventListener('pointerdown', (ev) => { state.id = ev.pointerId; el.setPointerCapture(ev.pointerId); update(ev); });
+    el.addEventListener('pointermove', (ev) => { if (ev.pointerId === state.id) update(ev); });
+    el.addEventListener('pointerup', release);
+    el.addEventListener('pointercancel', release);
+    return state;
+  }
+  const leftStick = makeStick($('stick-left'));
+  const rightStick = makeStick($('stick-right'));
+
+  function gamepadInput() {
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    for (const gp of pads) {
+      if (!gp || gp.axes.length < 4) continue;
+      const dz = (v) => Math.abs(v) < 0.12 ? 0 : v;
+      return { forward: -dz(gp.axes[3]), right: dz(gp.axes[2]), up: -dz(gp.axes[1]), yaw: dz(gp.axes[0]) };
+    }
+    return null;
+  }
+
+  // ---------------------------------------------------------------- send loop (15 Hz)
+  let lastNonZero = false;
+  let inFlight = false;
+  setInterval(async () => {
+    const kb = keyboardInput();
+    const gp = gamepadInput() || { forward: 0, right: 0, up: 0, yaw: 0 };
+    const s = speed.value / 100;
+    const cmd = {
+      forward: clamp(kb.forward + rightStick.y + gp.forward) * s,
+      right: clamp(kb.right + rightStick.x + gp.right) * s,
+      up: clamp(kb.up + leftStick.y + gp.up) * Math.max(s, 0.5),
+      yaw: clamp(kb.yaw + leftStick.x + gp.yaw) * Math.max(s, 0.5),
+    };
+    const nonZero = Object.values(cmd).some((v) => Math.abs(v) > 0.02);
+    $('input-ind').textContent = nonZero ? '· sending' : '· idle';
+    $('input-ind').classList.toggle('active', nonZero);
+    if (!nonZero && !lastNonZero) return;
+    lastNonZero = nonZero;
+    if (inFlight) return;
+    inFlight = true;
+    try {
+      await fetch('/api/velocity', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cmd) });
+    } catch (e) { /* the state poll reports connectivity */ }
+    inFlight = false;
+  }, 66);
+
+  // ---------------------------------------------------------------- state poll (4 Hz)
+  const log = $('log');
+  let lastEventId = 0;
+  function addLocalEvent(level, text) { appendEvent({ level, text, t: Date.now() / 1000 }); }
+  function appendEvent(e) {
+    const div = document.createElement('div');
+    if (e.level === 'warn') div.className = 'warn';
+    const t = new Date(e.t * 1000).toLocaleTimeString([], { hour12: false });
+    div.innerHTML = `<time>${t}</time>`;
+    div.append(document.createTextNode(e.text));
+    log.prepend(div);
+    while (log.children.length > 60) log.lastChild.remove();
+  }
+  function badge(el, text, cls) { el.textContent = text; el.className = 'badge' + (cls ? ' ' + cls : ''); }
+
+  // Overhead camera (see worlds/fcs_walls.sdf): 32 m above the origin, 0.98 rad
+  // FOV, 480x480 px, north up. Project the drone into it with a pinhole model.
+  const CAM_H = 32, FOCAL = 240 / Math.tan(0.98 / 2);
+  function drawMarker(s) {
+    const g = $('marker-g');
+    if (!s.position || s.heading_deg == null) { g.setAttribute('visibility', 'hidden'); return; }
+    const scale = FOCAL / Math.max(CAM_H - Math.max(s.altitude || 0, 0), 1);
+    const x = 240 + s.position.east * scale, y = 240 - s.position.north * scale;
+    g.setAttribute('transform', `translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${s.heading_deg.toFixed(0)})`);
+    g.setAttribute('visibility', 'visible');
+  }
+
+  let fpvWasLive = false, overviewWasLive = false;
+  async function poll() {
+    try {
+      const r = await fetch('/api/state', { cache: 'no-store' });
+      const s = await r.json();
+      badge($('b-conn'), s.connected ? 'PX4: connected' : 'PX4: offline', s.connected ? 'ok' : 'bad');
+      badge($('b-arm'), s.armed ? 'Armed' : 'Disarmed', s.armed ? 'warn' : '');
+      badge($('b-mode'), 'Mode: ' + (s.mode || '–').replace(/_/g, ' '), s.mode === 'OFFBOARD' ? 'ok' : '');
+      $('b-fs').hidden = !s.failsafe;
+      $('h-alt').textContent = s.altitude !== undefined ? fmt(s.altitude) + ' m' : '–';
+      $('h-hdg').textContent = s.heading_deg != null ? String(Math.round(s.heading_deg)).padStart(3, '0') + '°' : '–';
+      $('h-spd').textContent = s.ground_speed !== undefined ? fmt(s.ground_speed) + ' m/s' : '–';
+      $('t-n').textContent = s.position ? fmt(s.position.north) + ' m' : '–';
+      $('t-e').textContent = s.position ? fmt(s.position.east) + ' m' : '–';
+      $('t-vz').textContent = s.climb_rate !== undefined ? fmt(s.climb_rate) + ' m/s' : '–';
+      $('t-state').textContent = s.landed ? 'on ground' : (s.holding ? 'holding' : 'flying');
+      drawMarker(s);
+      $('nosignal').hidden = !!s.cameras.fpv;
+      // Reconnect streams when a camera comes back after an outage.
+      if (s.cameras.fpv && !fpvWasLive) reconnectFpv();
+      if (s.cameras.overview && !overviewWasLive) reconnectOverview();
+      fpvWasLive = s.cameras.fpv; overviewWasLive = s.cameras.overview;
+      const maxId = s.events.length ? s.events[s.events.length - 1].id : 0;
+      if (maxId < lastEventId) lastEventId = 0;  // server restarted
+      for (const e of s.events) if (e.id > lastEventId) { appendEvent(e); lastEventId = e.id; }
+    } catch (e) {
+      badge($('b-conn'), 'UI server offline', 'bad');
+    }
+    setTimeout(poll, 250);
+  }
+  poll();
+})();
+</script>
+</body>
+</html>

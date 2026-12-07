@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  PX4 x500 quadcopter + forward-looking stereo camera.
+
+  Two identical pinhole cameras on one rigid link, offset only sideways
+  (left camera at +y, right at -y in the link frame), with parallel optical
+  axes. The pair is therefore already rectified: no calibration or
+  rectification step is needed before stereo matching.
+
+    baseline      0.12 m
+    resolution    640 x 480 per camera
+    horizontal FOV 1.4 rad (80 deg)  ->  fx = fy = 320 / tan(0.7) = 380.5 px
+    rate          15 Hz (both cameras render in the same simulation step,
+                  so their images carry identical timestamps)
+
+  The stereo_depth node's baseline and hfov parameters must match these values.
+  Gazebo topics: /stereo/left/image and /stereo/right/image.
+-->
+<sdf version="1.9">
+  <model name="x500_stereo">
+    <include merge="true">
+      <uri>model://x500</uri>
+    </include>
+
+    <link name="stereo_camera_link">
+      <!-- On the nose, ahead of the propeller discs (so no blade enters the view), tilted 8 deg down. -->
+      <pose relative_to="base_link">0.30 0 0.07 0 0.14 0</pose>
+      <inertial>
+        <mass>0.06</mass>
+        <inertia>
+          <ixx>0.00002</ixx><iyy>0.00002</iyy><izz>0.00002</izz>
+          <ixy>0</ixy><ixz>0</ixz><iyz>0</iyz>
+        </inertia>
+      </inertial>
+      <visual name="housing">
+        <geometry><box><size>0.025 0.17 0.03</size></box></geometry>
+        <material><ambient>0.1 0.1 0.1 1</ambient><diffuse>0.1 0.1 0.1 1</diffuse></material>
+      </visual>
+      <visual name="lens_left">
+        <pose>0.013 0.06 0 0 1.5708 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.4 1</ambient><diffuse>0.3 0.3 0.4 1</diffuse></material>
+      </visual>
+      <visual name="lens_right">
+        <pose>0.013 -0.06 0 0 1.5708 0</pose>
+        <geometry><cylinder><radius>0.009</radius><length>0.006</length></cylinder></geometry>
+        <material><ambient>0.3 0.3 0.4 1</ambient><diffuse>0.3 0.3 0.4 1</diffuse></material>
+      </visual>
+
+      <sensor name="stereo_left" type="camera">
+        <pose>0.03 0.06 0 0 0 0</pose>
+        <topic>stereo/left/image</topic>
+        <always_on>1</always_on>
+        <update_rate>15</update_rate>
+        <camera>
+          <horizontal_fov>1.4</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.05</near><far>200</far></clip>
+        </camera>
+      </sensor>
+      <sensor name="stereo_right" type="camera">
+        <pose>0.03 -0.06 0 0 0 0</pose>
+        <topic>stereo/right/image</topic>
+        <always_on>1</always_on>
+        <update_rate>15</update_rate>
+        <camera>
+          <horizontal_fov>1.4</horizontal_fov>
+          <image><width>640</width><height>480</height><format>R8G8B8</format></image>
+          <clip><near>0.05</near><far>200</far></clip>
+        </camera>
+      </sensor>
+    </link>
+
+    <joint name="stereo_camera_joint" type="fixed">
+      <parent>base_link</parent>
+      <child>stereo_camera_link</child>
+    </joint>
+  </model>
+</sdf>

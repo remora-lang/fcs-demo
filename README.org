@@ -1,0 +1,390 @@
+* The container (Dockerfile)
+
+To build at Draper:
+TMPDIR=/home/gts3242/tmp podman build --format docker  --build-arg HTTP_PROXY="http://proxyvip.draper.com:3128" --build-arg HTTPS_PROXY="http://proxyvip.draper.com:3128" --build-arg NO_PROXY="localhost,127.0.0.1,*.draper.com" -t fcs-demo .
+
+Regular build:
+podman build --format docker -t fcs-demo .
+
+What's in the image: the versions below are chosen to match each
+other. Ubuntu 24.04, ROS 2 Jazzy and Gazebo Harmonic are the
+officially paired set, and PX4 supports Harmonic on 24.04.
+
+| Component          | Version / how it's installed                                                                                      |
+|--------------------+-------------------------------------------------------------------------------------------------------------------|
+| Ubuntu             | 24.04 (Noble)                                                                                                     |
+| ROS 2              | Jazzy desktop, plus colcon, rosdep and ros-gz (the ROS 2 ↔ Gazebo bridge)                                         |
+| Gazebo             | Harmonic (gz-harmonic), from the Gazebo project's package repository                                              |
+| PX4                | v1.16.0, using PX4's own setup script without the ARM toolchain, with the simulator build compiled into the image |
+| PX4 ↔ ROS 2 bridge | Micro XRCE-DDS Agent v2.4.3, plus a ready-built ~/ros2_ws with px4_msgs and px4_ros_com bridge                    |
+| OpenCV             | libopencv-dev (C++), python3-opencv, cv_bridge, vision_opencv, image_transport                                    |
+|                    |                                                                                                                   |
+
+- Settings you can change at build time: you can override ROS_DISTRO, PX4_VERSION, PX4_MSGS_BRANCH, XRCE_AGENT_VERSION and the user's name and IDs, e.g. --build-arg PX4_VERSION=v1.15.4.
+- User: it runs as a non-root user dev with passwordless sudo. The ROS environment and the workspace load automatically in .bashrc.
+- Build check: the last step fails the build if OpenCV, Gazebo, the agent or the PX4 simulator binary is missing.
+
+Usage (Linux host with X11):
+
+#+begin_src sh
+docker build -t fcs-demo .
+xhost +local:docker
+docker run -it --rm --net=host --ipc=host \
+  -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --device /dev/dri fcs-demo
+#+end_src
+
+Inside container:
+
+#+begin_src sh
+cd ~/PX4-Autopilot && make px4_sitl gz_x500   # shell 1
+MicroXRCEAgent udp4 -p 8888                    # shell 2
+ros2 topic list                                # shell 3 → /fmu/... topics
+#+end_src
+
+Before you build:
+
+- Size and time: expect an image of roughly 10–12 GB and a build of
+  30–60 minutes, mostly from the ROS desktop install and the PX4
+  build.
+
+- Apple Silicon: on your Mac, build with --platform linux/amd64. A
+  native arm64 build should also work, but Gazebo's graphics run
+  poorly under emulation. The Gazebo window also won't appear without
+  an X server such as XQuartz, so use HEADLESS=1 make px4_sitl gz_x500
+  there.
+
+- Message versions: px4_msgs must match the PX4 release. If you change
+  PX4_VERSION, change PX4_MSGS_BRANCH to match.
+
+To create multiple shells,
+1. start headless: 
+#+begin_src 
+podman run -dit --name fcs-demo --rm --net=host --ipc=host \
+    -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --device /dev/dri fcs-demo
+#+end_src
+
+2. login from fresh terminals: 
+#+begin_src 
+podman exec -it fcs-demo /bin/bash
+#+end_src
+
+* Quadcopter simulation (ROS 2 + PX4 + Gazebo, flown from a browser)
+
+A PX4 x500 quadcopter in a 30 m x 30 m walled arena in Gazebo Harmonic. You fly it from a
+web page that shows the onboard (FPV) camera, an overhead map view and telemetry, with
+buttons, on-screen sticks, keyboard and gamepad controls. Everything runs headless inside
+the =fcs-demo= container; the browser runs on the host, so no X server is needed (macOS works).
+
+** Run it
+
+1. Build the image once (see above): =podman build -t fcs-demo .=
+2. From the repository root, start the simulation:
+   #+begin_src sh
+   podman run -it --rm --name fcs-demo -p 8080:8080 --userns=keep-id \
+     -v "$PWD/sim:/home/dev/fcs-demo/sim" \
+     fcs-demo /home/dev/fcs-demo/sim/scripts/run_sim.sh
+   #+end_src
+   (With podman, replace =docker= with =podman=. On SELinux hosts, append =:Z= to the =-v= option.)
+3. Wait about 30 s for =>>> Open http://localhost:8080 in a browser on the host <<<=,
+   then open http://localhost:8080.
+4. Click *Take off* (or press =T=). The drone arms, switches to Offboard and climbs to 2 m.
+   Fly it with the keys below, then click *Land* (=L=). It disarms by itself on the ground.
+5. Press Ctrl-C in the terminal (or run =docker stop fcs-demo=) to stop everything.
+
+To look around inside the running container, open another shell:
+=docker exec -it fcs-demo bash=, then for example =ros2 topic list=, =ros2 topic hz /fpv/image/compressed=
+or =~/PX4-Autopilot/build/px4_sitl_default/bin/px4-listener vehicle_status=.
+
+** Controls
+
+| Input                    | Action                                                      |
+|--------------------------+-------------------------------------------------------------|
+| =W= / =S=                | forward / back                                              |
+| =A= / =D=                | strafe left / right                                         |
+| =↑= / =↓= or =R= / =F=   | climb / descend                                             |
+| =←= / =→= or =Q= / =E=   | yaw left / right                                            |
+| =T= / =L= / =H=          | take off / land / PX4 Hold mode                             |
+| =M=                      | show / hide the overhead map                                |
+| On-screen sticks         | left: climb + yaw, right: forward + strafe (mouse or touch) |
+| Gamepad                  | mode 2: left stick climb + yaw, right stick move            |
+| Speed slider             | scales stick and key inputs (10-100 %)                      |
+| Arm / Disarm / Kill      | Kill force-disarms immediately, even in the air             |
+
+Velocities are in the drone's body frame (max 3 m/s horizontal, 1.5 m/s vertical, 90 deg/s yaw).
+Release the controls and the drone brakes, then holds its position and heading. It also holds
+its altitude while flying horizontally. Moving the sticks while armed in Hold or Land mode takes
+back control in Offboard mode. The walls are solid, so flying into one crashes the drone. Click
+*Kill* or wait for it to disarm, then *Take off* again.
+
+** How it fits together
+
+#+begin_example
+ Gazebo Harmonic (headless, EGL)      PX4 SITL (airframe 4001)        ROS 2 Jazzy
+ world  sim/worlds/fcs_walls.sdf  <-> gz_bridge                       fcs_demo/web_teleop  --HTTP :8080--> browser
+ model  sim/models/x500_fpv           uXRCE-DDS client --UDP 8888-->  MicroXRCEAgent --> /fmu/in/*, /fmu/out/*
+ cameras /fpv/image, /overview/image ------ ros_gz_image image_bridge ------> /fpv/image/compressed (JPEG)
+#+end_example
+
+- =sim/scripts/run_sim.sh= builds the =fcs_demo= ROS 2 package into =~/fcs_ws=, starts Gazebo
+  with the world, the Micro XRCE-DDS agent and PX4 (attached to the drone the world spawns),
+  then runs =ros2 launch fcs_demo fcs_demo.launch.py=. Logs: =/tmp/fcs-demo/= in the container.
+  Options: =--port N= (web UI port), =--gui= (also open the Gazebo GUI, Linux with X11 only).
+- =sim/worlds/fcs_walls.sdf=: the arena (perimeter walls, coloured interior walls, a low wall to
+  fly over, an archway to fly through, pillars, crates and an overhead camera).
+- =sim/models/x500_fpv=: PX4's stock x500 plus a forward-looking 640x480, 20 Hz camera.
+- =sim/ros2/fcs_demo/fcs_demo/web_teleop.py=: ROS 2 node. It streams the cameras as MJPEG, serves
+  =web/index.html=, and flies PX4 in Offboard mode (=OffboardControlMode= heartbeat,
+  =TrajectorySetpoint= velocity/position setpoints and =VehicleCommand= for arm, mode and land).
+  Launch arguments: =http_port=, =takeoff_altitude=, =max_speed_xy=, =max_speed_z=, =max_yaw_rate=.
+
+Because the repository's =sim/= folder is mounted into the container, edits take effect when
+you restart the run command; the image does not need rebuilding.
+
+** Using the Gazebo GUI (Linux host with X11)
+
+#+begin_src sh
+xhost +local:docker
+docker run -it --rm --name fcs-demo --net=host --ipc=host \
+  -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --device /dev/dri \
+  -v "$PWD/sim:/home/dev/fcs-demo/sim" \
+  fcs-demo /home/dev/fcs-demo/sim/scripts/run_sim.sh --gui
+#+end_src
+
+** Troubleshooting
+
+- *Sluggish or slow-motion flight.* All rendering is done on the CPU (Mesa llvmpipe). Check the
+  real-time factor with =docker exec fcs-demo /home/dev/fcs-demo/sim/scripts/measure_rtf.sh=;
+  it should be about 1.0. If it is much lower, give Docker Desktop more CPUs, or reduce the camera
+  =update_rate= / resolution in =sim/models/x500_fpv/model.sdf=.
+- *"Take off" does nothing.* Check the Events panel. PX4 needs about 10 s after start-up for its
+  position estimate; the header must show =PX4: connected=.
+- *Port 8080 in use.* Map another host port, e.g. =-p 9090:8080=, and open http://localhost:9090.
+
+* Stereo-camera simulation with SLAM and autonomous exploration (=stereo-sim/=)
+
+The same arena and flight controls as the simulation above, but the quadcopter carries a
+forward-facing *stereo camera* and can fly on its own:
+- *stereo vision*: OpenCV's semi-global block matching (SGBM) turns every image pair into a depth
+  image, and the web page shows how far away things in front of the drone are;
+- *SLAM*: an occupancy-grid map of the arena is built from the depth images while the drone
+  flies, and the drone's position in that map is refined by matching each view against it;
+- *path planning*: *Explore* flies to the edges of the known map until the whole reachable arena
+  is mapped; *Go Home* plans a path on the map back to the start point and lands there;
+- *obstacle avoidance*: the path is followed while the live stereo depth and the map keep the
+  drone clear of obstacles, including ones that are not mapped yet.
+
+** Run it
+
+From the repository root (same image; with docker, drop =--userns=keep-id=):
+#+begin_src sh
+podman run -it --rm --name stereo-sim -p 8080:8080 --userns=keep-id \
+  -v "$PWD/stereo-sim:/home/dev/fcs-demo/stereo-sim" \
+  fcs-demo /home/dev/fcs-demo/stereo-sim/scripts/run_sim.sh
+#+end_src
+Then open http://localhost:8080. Press *Explore* (or =X=) and watch the *SLAM map* tab (=5=);
+when the map is complete (or any time), press *Go Home* (=B=). You can also fly by hand as in
+the [[*Controls][Controls]] section above: stick input, *Hold*, *Land* or *Take off* immediately take
+control back from the autonomy. Only one of the two simulations can run at a time on port 8080
+(or map another port, e.g. =-p 9090:8080=).
+
+** What the web page shows
+
+- *View tabs* (or keys =1=-=5=, =V= to cycle): left camera, colour-coded depth map, both side by
+  side (default), the raw left/right stereo pair, or the *SLAM map*.
+- *SLAM map* (north up, 5 m grid): white = obstacle, blue-grey = free, dark = not seen yet. Drawn
+  on top: the drone and its camera's field of view, the path flown (blue), the planned path
+  (dashed amber) and its goal, frontiers (magenta), the latest stereo scan (red dots) and the
+  start point (=H=). The left camera is shown in the corner; hover for coordinates.
+- *Autonomy* card: *Explore* / *Go Home*, what the planner is doing, the obstacle-avoidance
+  state (following, turning, slowing, blocked, ...), path length, frontiers left, mapped area
+  and the current SLAM correction of PX4's position.
+- *Depth map*: red = near, blue = far (legend 0-10 m), black = no depth (sky, featureless
+  areas, or closer than 0.36 m).
+- *Distance grid* (=G= to toggle): the image is split into 3 x 5 sectors, each labelled with the
+  nearest obstacle in it, in metres. Red under 1.5 m, amber under 3 m. The floor is excluded.
+- *Obstacle ahead*: distance to the nearest obstacle inside the flight corridor straight ahead
+  (vehicle width and height plus margin), i.e. what the drone would hit flying forward. Shows
+  "clear" if nothing is within 20 m, and "uncertain" when most of the view ahead could not be
+  matched (too close, or no texture), so that a failed measurement is never shown as "clear".
+- *Hover* over the camera or depth image to read the distance at that point.
+- The *Stereo depth* card shows the same numbers, the depth processing rate (frames per second)
+  and the depth coverage ahead.
+- *Max safe speed* (Stereo depth card, and under the speed in the video overlay): the fastest
+  the drone can fly and still stop 1 m short of an obstacle first seen at 6 m, the reliable
+  stereo range. Reaction time is two depth frame periods (waiting for the next pair, then
+  processing it) plus 0.1 s control latency; braking at 2 m/s^2. Solving
+  v t + v^2 / (2a) = D gives about 3.9 m/s at 10 fps and 2.8 m/s at 2 fps. Shown in red when
+  the drone flies faster. Tunable with the web_teleop parameters =perception_range=,
+  =stop_margin=, =braking_decel= and =control_latency=.
+
+** How the stereo depth works
+
+#+begin_example
+ Gazebo: x500_stereo                ros_gz_image          stereo_depth (OpenCV SGBM)          web_teleop
+  left  cam /stereo/left/image  --> .../compressed --+--> /stereo/depth (32FC1, m)     ----> hover readout
+  right cam /stereo/right/image --> .../compressed --+    /stereo/depth/colormap/...   ----> depth view (MJPEG)
+                                                     |    /stereo/obstacle_grid        ----> distance grid
+  PX4: /fmu/out/vehicle_attitude, ..._local_position +    /stereo/forward_distance     ----> obstacle ahead
+                                                          /stereo/coverage             ----> "uncertain"
+#+end_example
+
+- *Camera* (=stereo-sim/models/x500_stereo/model.sdf=): two 640x480 cameras at 15 Hz, 80 deg
+  field of view, 12 cm apart, mounted on the nose ahead of the propellers and tilted 8 deg down.
+  They are parallel with identical optics, so the pair is already rectified.
+- *SGBM* (=stereo-sim/ros2/fcs_stereo/fcs_stereo/stereo_depth.py=): runs on every left/right
+  pair with identical timestamps. It uses 128 disparities with block size 5, so its range is
+  0.36-20 m, and pads the images so the full width gets depth. Depth = f x baseline / disparity
+  with f = 380 px. Saturated disparities and structures thinner than about 5 px are discarded,
+  since they are typically false matches at sky edges. It processes the newest pair only, so a
+  slow frame never builds a backlog.
+- *Obstacle summaries*: each depth pixel is projected to 3D and levelled with PX4's roll and
+  pitch. Points near the floor (using PX4's altitude) are not obstacles. A distance counts only
+  once at least 200 pixels agree on it, which rejects stray mismatches.
+- *Textured world* (=stereo-sim/worlds/stereo_walls.sdf=): SGBM cannot match flat, single-colour
+  surfaces, so every wall, pillar, crate and the floor carry random procedural textures. The world
+  and textures are generated by =stereo-sim/scripts/generate_world.py= and committed; re-run it
+  in the container only if you change it.
+- SGBM settings are launch arguments of =ros2 launch fcs_stereo fcs_stereo.launch.py=:
+  =num_disparities=, =block_size=, =colormap_max_depth=.
+
+Measured in this simulation: the forward distance matches ground truth within about 0.1 m from
+7.6 m down to 0.6 m (approaching a wall head-on) and within about 0.2 m on a pillar. Depth runs at
+roughly 10-15 Hz on an 8-core Apple Silicon Mac, with the simulation at a real-time factor
+of 0.8-0.95. Inspect it in the container with, for example,
+=ros2 topic echo /stereo/forward_distance= or =ros2 topic hz /stereo/depth=. Logs are in
+=/tmp/stereo-sim/=.
+
+** How the modules communicate (ROS 2 and PX4)
+
+Each module is a ROS 2 node in the =fcs_stereo= package
+(=stereo-sim/ros2/fcs_stereo/fcs_stereo/=), started by =launch/fcs_stereo.launch.py=. They only
+talk through ROS 2 topics. PX4 runs as a separate program and is reached through its uXRCE-DDS
+bridge: PX4's =uxrce_dds_client= sends selected uORB topics over UDP to the =MicroXRCEAgent=,
+which publishes them as ROS 2 topics =/fmu/out/*= and turns ROS 2 messages on =/fmu/in/*= back
+into uORB topics inside PX4 (message types from =px4_msgs=).
+
+#+begin_example
+  Gazebo                                ROS 2 nodes (fcs_stereo)                                       PX4 SITL
+ ┌────────┐ images ┌───────────────┐   /stereo/depth    ┌────────┐   /slam/map   ┌──────────────┐
+ │ stereo ├───────>│ stereo_depth  ├───────────────────>│  slam  ├──────────────>│ path_planner │
+ │ camera │  (*)   └───┬───────────┘                    └──┬──┬──┘   /slam/pose  └──┬────────▲──┘
+ └────────┘            │ /stereo/forward_distance          │  │                     │        │
+                       │ /stereo/obstacle_grid             │  │ /slam/map           │/nav/   │/nav/
+                       │ /stereo/coverage                  │  │ /slam/pose          │ path   │ blocked
+                       │                                   │  ▼                     ▼        │
+                       └──────────────────────────────>┌──────────────────────────────────┴──┐
+                                                       │        obstacle_avoidance           │
+                                                       └──────────────────┬──────────────────┘
+                                                                          │ /nav/cmd_vel
+        /nav/command (explore | home | stop) ── to path_planner           ▼
+        /nav/status, /nav/avoidance, /slam/* ── to web_teleop    ┌─────────────────┐ /fmu/in/offboard_control_mode
+                                                                 │   web_teleop    ├─ /fmu/in/trajectory_setpoint ─> PX4
+        browser <── HTTP: video (MJPEG), JSON state, map PNG ──> │ flight interface│  /fmu/in/vehicle_command
+                                                                 │   and web UI    │<─ /fmu/out/vehicle_status, ... ─ PX4
+                                                                 └─────────────────┘
+  PX4 ── /fmu/out/vehicle_odometry ─────────────────────────> slam            (motion prior: PX4's EKF pose)
+  PX4 ── /fmu/out/vehicle_attitude, vehicle_local_position ─> stereo_depth    (roll/pitch, altitude: floor removal)
+
+  (*) ros_gz_image bridge: Gazebo /stereo/{left,right}/image -> ROS /stereo/{left,right}/image/compressed
+#+end_example
+
+| Topic                                                                     | Type                          | From → to                                           | What it carries                                                     |
+|---------------------------------------------------------------------------+-------------------------------+-----------------------------------------------------+---------------------------------------------------------------------|
+| =/stereo/{left,right}/image/compressed=                                   | =sensor_msgs/CompressedImage= | camera_bridge → stereo_depth, web_teleop            | JPEG camera images, 15 Hz                                           |
+| =/stereo/depth=                                                           | =sensor_msgs/Image= (32FC1)   | stereo_depth → slam, web_teleop                     | depth per pixel [m] of the left camera, ~11 Hz                      |
+| =/stereo/forward_distance=                                                | =std_msgs/Float32=            | stereo_depth → obstacle_avoidance, web_teleop       | nearest obstacle in the flight corridor ahead [m], NaN = clear      |
+| =/stereo/obstacle_grid=                                                   | =std_msgs/Float32MultiArray=  | stereo_depth → obstacle_avoidance, web_teleop       | nearest obstacle per image sector (3 x 5) [m]                       |
+| =/stereo/coverage=                                                        | =std_msgs/Float32=            | stereo_depth → obstacle_avoidance, web_teleop       | share of the view ahead with valid depth ("uncertain" below 0.4)    |
+| =/slam/map=                                                               | =nav_msgs/OccupancyGrid=      | slam → path_planner, obstacle_avoidance, web_teleop | 36 x 36 m map, 0.1 m cells, 1 Hz, latched                           |
+| =/slam/pose=                                                              | =geometry_msgs/PoseStamped=   | slam → path_planner, obstacle_avoidance, web_teleop | vehicle pose in the map, 25 Hz                                      |
+| =/slam/info=                                                              | =std_msgs/String= (JSON)      | slam → web_teleop                                   | correction, match score, mapped area, latest scan                   |
+| =/nav/command=                                                            | =std_msgs/String=             | web_teleop → path_planner                           | =explore=, =home= or =stop=                                         |
+| =/nav/path=                                                               | =nav_msgs/Path=               | path_planner → obstacle_avoidance, web_teleop       | waypoints in the map frame; last orientation = heading on arrival   |
+| =/nav/status=                                                             | =std_msgs/String= (JSON)      | path_planner → web_teleop                           | mode, state (=flying=, =complete=, =arrived=, ...), goal, frontiers |
+| =/nav/blocked=                                                            | =std_msgs/String=             | obstacle_avoidance → path_planner                   | "the way ahead is blocked": re-plan now                             |
+| =/nav/cmd_vel=                                                            | =geometry_msgs/Twist=         | obstacle_avoidance → web_teleop                     | safe velocity in the body frame (forward, left, yaw rate), 20 Hz    |
+| =/nav/avoidance=                                                          | =std_msgs/String= (JSON)      | obstacle_avoidance → web_teleop                     | following / turning / slowing / blocked, and why                    |
+| =/fmu/out/vehicle_odometry=                                               | =px4_msgs/VehicleOdometry=    | PX4 → slam                                          | PX4 EKF2 position and attitude (IMU + GPS + baro + magnetometer)    |
+| =/fmu/out/vehicle_attitude=, =vehicle_local_position=                     | =px4_msgs=                    | PX4 → stereo_depth, web_teleop                      | roll/pitch, altitude, velocity, heading                             |
+| =/fmu/out/vehicle_status=, =vehicle_land_detected=, =vehicle_command_ack= | =px4_msgs=                    | PX4 → web_teleop                                    | mode, armed, failsafe, landed, command results                      |
+| =/fmu/in/offboard_control_mode=, =trajectory_setpoint=                    | =px4_msgs=                    | web_teleop → PX4                                    | Offboard heartbeat (20 Hz) and position / velocity setpoints        |
+| =/fmu/in/vehicle_command=                                                 | =px4_msgs/VehicleCommand=     | web_teleop → PX4                                    | arm, disarm, set mode (Offboard, Hold), land                        |
+
+How a command travels, for example *Go Home*:
+1. The browser posts ={"action": "home"}= to =web_teleop=. If the drone is on the ground,
+   =web_teleop= arms it and takes off in Offboard mode (=/fmu/in/vehicle_command=,
+   =/fmu/in/trajectory_setpoint=); once it holds the cruise altitude it publishes =home= on
+   =/nav/command=.
+2. =path_planner= plans a path from =/slam/pose= to the start point on =/slam/map= and publishes
+   it on =/nav/path= (re-planned every second, and immediately on =/nav/blocked=).
+3. =obstacle_avoidance= follows the path, limits the speed using the live stereo depth and the
+   map, and publishes a body-frame velocity on =/nav/cmd_vel= 20 times a second.
+4. =web_teleop= converts it to PX4's NED frame and sends it as an Offboard velocity setpoint at
+   the cruise altitude. PX4 flies the vehicle; its EKF pose comes back on
+   =/fmu/out/vehicle_odometry=, which =slam= fuses with the stereo view to update =/slam/pose=,
+   closing the loop.
+5. When =/slam/pose= is within 0.3 m of the start point, =path_planner= reports =arrived= on
+   =/nav/status= and =web_teleop= sends PX4 the land command; PX4 lands and disarms on its own.
+
+Design points:
+- *One node talks to PX4.* Only =web_teleop= writes to =/fmu/in/*=, so manual control and
+  autonomy can never send PX4 conflicting setpoints; the autonomy nodes only produce a velocity
+  request, which =web_teleop= forwards while an autonomous mode is active. Stick input, Hold,
+  Land or leaving Offboard cancels autonomy (=/nav/command stop=).
+- *Frames.* PX4 uses NED / FRD; the ROS nodes use the ROS conventions ENU / FLU. The map frame
+  has its origin where PX4's EKF started (the start point), x = east, y = north, so in this
+  simulation it coincides with Gazebo's world frame. Conversions are in =nav_common.py=.
+- *Timing.* Gazebo stamps camera images with simulation time and PX4 SITL uses its own clock,
+  which drift apart when the simulation is slower than real time. =stereo_depth= therefore
+  stamps its outputs with the ROS time the image pair arrived, and =slam= pairs each depth image
+  with the PX4 odometry sample that arrived at the same time.
+
+** How SLAM, path planning and obstacle avoidance work
+
+- *SLAM* (=slam.py=): a 2D occupancy grid at flight height. Every 4th depth pixel is projected to
+  3D with the PX4 pose and the camera mount. Only points 1.3-1.9 m above the floor are obstacles
+  to a drone cruising at 1.4 m, so it flies over the 1.2 m low wall and under the 2 m archway
+  lintel. For each 1 deg bearing, the nearest such point becomes a range reading, like a laser
+  scanner. Each reading marks the cells along it as free and its end as occupied (log-odds, so
+  repeated views firm up walls and erase stray readings). Before a scan is added, its points
+  within 4 m are matched against the map (a likelihood field, brute-force search of +-0.2 m and
+  +-2 deg), and the result corrects PX4's pose. The correction is weighed against a prior that
+  PX4's GPS-aided pose is good, so it cannot slide along a featureless wall. Mapping pauses while
+  turning faster than 0.9 rad/s or more than 0.3 m off the cruise altitude.
+- *Path planning* (=path_planner.py=): the map is coarsened to 0.2 m cells and every cell gets a
+  cost from its distance to the nearest obstacle: impassable within 0.45 m (the vehicle's
+  radius), expensive up to 0.8 m, slightly more expensive up to 1.5 m. /Explore/ starts with a
+  full turn on the spot (the camera sees only 80 deg), then repeatedly picks a frontier, a free
+  cell next to unknown space. Frontiers are grouped into clusters; a Dijkstra search gives the
+  cost to reach each one, and the cheapest is chosen, bigger clusters preferred. It flies there
+  only through space seen to be free and turns to face the unknown side. When no reachable
+  frontier is left, exploration is complete and the drone hovers. /Go Home/ uses A* to the start
+  point; unknown space is allowed but costs 3x. Paths are shortened wherever a straight line keeps
+  the same clearance.
+- *Obstacle avoidance* (=obstacle_avoidance.py=): pure-pursuit path following at up to 0.8 m/s,
+  always facing the direction of flight so the stereo camera looks where the drone is going
+  (turning on the spot first if needed). On top of that, three safety layers:
+  1. the live stereo forward distance slows the drone from 2.5 m and stops it at 1.0 m (backing
+     off below 0.6 m), and reports =/nav/blocked= so the planner re-plans;
+  2. obstacles close to the edges of the view push the drone sideways;
+  3. the next 2 m of the path are checked against the latest map.
+  If the view ahead is "uncertain" (low stereo coverage) it creeps; without stereo depth it does
+  not move forward at all.
+
+Measured in this simulation (Gazebo ground truth): from a standing start, /Explore/ mapped
+the whole arena (about 890 m², including the room behind the archway) in about 8 minutes and
+reported completion by itself; the vehicle centre never came closer than 0.6 m to a wall
+(vehicle radius about 0.4 m). /Go Home/ from the far corner flew back through the archway and
+landed 0.1-0.2 m from the start point. The mapped walls lie within about 0.1 m of the true
+ones; the SLAM pose is within about 0.1 m of ground truth while hovering. The three autonomy
+nodes together use about 0.2 of a CPU core; on a busy 8-core Mac the simulation ran at a
+real-time factor of 0.6-0.7 with or without them.
+
+Limitations: the map is 2D at the cruise altitude, so the drone must stay near 1.4 m to map and
+cannot fly over or under obstacles other than those the height band already excludes. Things
+stereo cannot match (featureless or very thin objects) are invisible. There is no loop closure:
+SLAM keeps PX4's GPS-aided pose as its prior and only corrects small position and heading errors.
+The world is assumed static. The simulated GPS location is at a place with zero magnetic
+declination, because PX4 v1.16's Gazebo magnetometer bridge flips the sign of the declination,
+which would otherwise skew PX4's heading by several degrees and with it the map (see the comment
+in =stereo-sim/worlds/stereo_walls.sdf=).
