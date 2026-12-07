@@ -1,10 +1,27 @@
+Flight Control System (FCS) Demonstration
+
+Three sections:
+
+1. The container and how to build
+2. A simple mono-camera quadcopter you can fly manually
+3. A quadcopter with stereo cameras that can do depth-finding. Has
+   "Explore" action that autonomously traverses world creating SLAM
+   map. Then can autonomously return home, doing path planning and
+   obstacle avoidance. 
+
 * The container (Dockerfile)
 
-To build at Draper:
-TMPDIR=/home/gts3242/tmp podman build --format docker  --build-arg HTTP_PROXY="http://proxyvip.draper.com:3128" --build-arg HTTPS_PROXY="http://proxyvip.draper.com:3128" --build-arg NO_PROXY="localhost,127.0.0.1,*.draper.com" -t fcs-demo .
-
 Regular build:
+
+#+begin_src sh
 podman build --format docker -t fcs-demo .
+#+end_src
+
+
+To build at Draper:
+#+begin_src sh
+TMPDIR=/home/gts3242/tmp podman build --format docker  --build-arg HTTP_PROXY="http://proxyvip.draper.com:3128" --build-arg HTTPS_PROXY="http://proxyvip.draper.com:3128" --build-arg NO_PROXY="localhost,127.0.0.1,*.draper.com" -t fcs-demo .
+#+end_src
 
 What's in the image: the versions below are chosen to match each
 other. Ubuntu 24.04, ROS 2 Jazzy and Gazebo Harmonic are the
@@ -27,7 +44,7 @@ officially paired set, and PX4 supports Harmonic on 24.04.
 Usage (Linux host with X11):
 
 #+begin_src sh
-docker build -t fcs-demo .
+podman build -t fcs-demo .
 xhost +local:docker
 docker run -it --rm --net=host --ipc=host \
   -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --device /dev/dri fcs-demo
@@ -84,7 +101,8 @@ the =fcs-demo= container; the browser runs on the host, so no X server is needed
      -v "$PWD/sim:/home/dev/fcs-demo/sim" \
      fcs-demo /home/dev/fcs-demo/sim/scripts/run_sim.sh
    #+end_src
-   (With podman, replace =docker= with =podman=. On SELinux hosts, append =:Z= to the =-v= option.)
+   If not doing rootless podman, do not use the "--userns" flag.
+   On SELinux hosts, append =:Z= to the =-v= option.)
 3. Wait about 30 s for =>>> Open http://localhost:8080 in a browser on the host <<<=,
    then open http://localhost:8080.
 4. Click *Take off* (or press =T=). The drone arms, switches to Offboard and climbs to 2 m.
@@ -181,6 +199,7 @@ podman run -it --rm --name stereo-sim -p 8080:8080 --userns=keep-id \
   -v "$PWD/stereo-sim:/home/dev/fcs-demo/stereo-sim" \
   fcs-demo /home/dev/fcs-demo/stereo-sim/scripts/run_sim.sh
 #+end_src
+If not doing rootless podman, do not use the "--userns" flag.
 Then open http://localhost:8080. Press *Explore* (or =X=) and watch the *SLAM map* tab (=5=);
 when the map is complete (or any time), press *Go Home* (=B=). You can also fly by hand as in
 the [[*Controls][Controls]] section above: stick input, *Hold*, *Land* or *Take off* immediately take
