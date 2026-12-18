@@ -1,4 +1,4 @@
-Flight Control System (FCS) Demonstration
+* Flight Control System (FCS) Demonstration
 
 Three sections:
 
@@ -11,15 +11,23 @@ Three sections:
 
 * The container (Dockerfile)
 
-Regular build: copy Dockerfile-nondraper to Dockerfile
+Below uses =podman=. Docker also works.
 
+*Rootless podman:* To set up "rootless" podman, see, for example
+[[https://github.com/podman-container-tools/podman/blob/main/docs/tutorials/rootless_tutorial.md][rootless podman]]. If you've set up rootless podman, =podman run=
+commands include the =--userns=keep-id= option. Otherwise, do not use
+the =--userns= option.
+
+Regular build: 
 #+begin_src sh
+cp Dockerfile-nondraper Dockerfile
 podman build --format docker -t fcs-demo .
 #+end_src
 
 
-To build at Draper: copy Dockerfile-draper to Dockerfile
+To build at Draper: 
 #+begin_src sh
+cp Dockerfile-draper Dockerfile
 TMPDIR=/home/gts3242/tmp podman build --format docker  --build-arg HTTP_PROXY="http://proxyvip.draper.com:3128" --build-arg HTTPS_PROXY="http://proxyvip.draper.com:3128" --build-arg NO_PROXY="localhost,127.0.0.1,*.draper.com" -t fcs-demo .
 #+end_src
 
@@ -37,14 +45,17 @@ officially paired set, and PX4 supports Harmonic on 24.04.
 | OpenCV             | libopencv-dev (C++), python3-opencv, cv_bridge, vision_opencv, image_transport                                    |
 |                    |                                                                                                                   |
 
-- Settings you can change at build time: you can override ROS_DISTRO, PX4_VERSION, PX4_MSGS_BRANCH, XRCE_AGENT_VERSION and the user's name and IDs, e.g. --build-arg PX4_VERSION=v1.15.4.
-- User: it runs as a non-root user dev with passwordless sudo. The ROS environment and the workspace load automatically in .bashrc.
-- Build check: the last step fails the build if OpenCV, Gazebo, the agent or the PX4 simulator binary is missing.
+- Settings you can change at build time: you can override ROS_DISTRO,
+  PX4_VERSION, PX4_MSGS_BRANCH, XRCE_AGENT_VERSION and the user's name
+  and IDs, e.g. --build-arg PX4_VERSION=v1.15.4.
+- User: it runs as a non-root user dev with passwordless sudo. The ROS
+  environment and the workspace load automatically in .bashrc.
+- Build check: the last step fails the build if OpenCV, Gazebo, the
+  agent or the PX4 simulator binary is missing.
 
-Usage (Linux host with X11):
+** Usage (Linux host with X11):
 
 #+begin_src sh
-podman build -t fcs-demo .
 xhost +local:docker
 docker run -it --rm --net=host --ipc=host \
   -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --device /dev/dri fcs-demo
@@ -58,7 +69,7 @@ MicroXRCEAgent udp4 -p 8888                    # shell 2
 ros2 topic list                                # shell 3 → /fmu/... topics
 #+end_src
 
-Before you build:
+** Before you build:
 
 - Size and time: expect an image of roughly 10–12 GB and a build of
   30–60 minutes, mostly from the ROS desktop install and the PX4
@@ -73,7 +84,8 @@ Before you build:
 - Message versions: px4_msgs must match the PX4 release. If you change
   PX4_VERSION, change PX4_MSGS_BRANCH to match.
 
-To create multiple shells,
+** To create multiple shells,
+
 1. start headless: 
 #+begin_src 
 podman run -dit --name fcs-demo --rm --net=host --ipc=host \
@@ -94,7 +106,7 @@ the =fcs-demo= container; the browser runs on the host, so no X server is needed
 
 ** Run it
 
-1. Build the image once (see above): =podman build -t fcs-demo .=
+1. Build the image once (see above)
 2. From the repository root, start the simulation:
    #+begin_src sh
    podman run -it --rm --name fcs-demo -p 8080:8080 --userns=keep-id \
@@ -103,14 +115,14 @@ the =fcs-demo= container; the browser runs on the host, so no X server is needed
    #+end_src
    If not doing rootless podman, do not use the "--userns" flag.
    On SELinux hosts, append =:Z= to the =-v= option.)
-3. Wait about 30 s for =>>> Open http://localhost:8080 in a browser on the host <<<=,
-   then open http://localhost:8080.
+3. Wait about 30 seconds for =>>> Open http://localhost:8080 in a
+   browser on the host <<<=, then open http://localhost:8080.
 4. Click *Take off* (or press =T=). The drone arms, switches to Offboard and climbs to 2 m.
    Fly it with the keys below, then click *Land* (=L=). It disarms by itself on the ground.
 5. Press Ctrl-C in the terminal (or run =docker stop fcs-demo=) to stop everything.
 
 To look around inside the running container, open another shell:
-=docker exec -it fcs-demo bash=, then for example =ros2 topic list=, =ros2 topic hz /fpv/image/compressed=
+=podman exec -it fcs-demo bash=, then for example =ros2 topic list=, =ros2 topic hz /fpv/image/compressed=
 or =~/PX4-Autopilot/build/px4_sitl_default/bin/px4-listener vehicle_status=.
 
 ** Controls
@@ -162,7 +174,7 @@ you restart the run command; the image does not need rebuilding.
 
 #+begin_src sh
 xhost +local:docker
-docker run -it --rm --name fcs-demo --net=host --ipc=host \
+podman run -it --rm --name fcs-demo --net=host --ipc=host \
   -e DISPLAY=$DISPLAY -v /tmp/.X11-unix:/tmp/.X11-unix --device /dev/dri \
   -v "$PWD/sim:/home/dev/fcs-demo/sim" \
   fcs-demo /home/dev/fcs-demo/sim/scripts/run_sim.sh --gui
@@ -193,13 +205,13 @@ forward-facing *stereo camera* and can fly on its own:
 
 ** Run it
 
-From the repository root (same image; with docker, drop =--userns=keep-id=):
+From the repository root (same image; with docker or if not using
+rootless podman, drop =--userns=keep-id=):
 #+begin_src sh
 podman run -it --rm --name stereo-sim -p 8080:8080 --userns=keep-id \
   -v "$PWD/stereo-sim:/home/dev/fcs-demo/stereo-sim" \
   fcs-demo /home/dev/fcs-demo/stereo-sim/scripts/run_sim.sh
 #+end_src
-If not doing rootless podman, do not use the "--userns" flag.
 Then open http://localhost:8080. Press *Explore* (or =X=) and watch the *SLAM map* tab (=5=);
 when the map is complete (or any time), press *Go Home* (=B=). You can also fly by hand as in
 the [[*Controls][Controls]] section above: stick input, *Hold*, *Land* or *Take off* immediately take
