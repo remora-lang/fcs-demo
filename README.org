@@ -115,8 +115,8 @@ the =fcs-demo= container; the browser runs on the host, so no X server is needed
    #+end_src
    If not doing rootless podman, do not use the "--userns" flag.
    On SELinux hosts, append =:Z= to the =-v= option.)
-3. Wait about 30 seconds for =>>> Open http://localhost:8080 in a
-   browser on the host <<<=, then open http://localhost:8080.
+3. Wait about 30 seconds for 
+   =>>> Open http://localhost:8080 in a browser on the host <<<=, then open http://localhost:8080.
 4. Click *Take off* (or press =T=). The drone arms, switches to Offboard and climbs to 2 m.
    Fly it with the keys below, then click *Land* (=L=). It disarms by itself on the ground.
 5. Press Ctrl-C in the terminal (or run =docker stop fcs-demo=) to stop everything.
