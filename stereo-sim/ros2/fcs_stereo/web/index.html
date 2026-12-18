@@ -93,6 +93,32 @@
   .minimap img { width: 100%; height: 100%; display: block; }
   .minimap .tag { position: absolute; left: 6px; top: 4px; font-size: 10px; color: #fff; opacity: .8;
     text-shadow: 0 1px 2px #000; letter-spacing: .5px; }
+  /* Processes view: no flight overlays, a scrolling tree instead of a 4:3 image. */
+  .video.procs-view .hud, .video.procs-view .overlays { display: none !important; }
+  .pane.proc-pane { width: 100%; align-self: stretch; aspect-ratio: auto; background: var(--panel); display: flex;
+    flex-direction: column; }
+  .proc-head { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-bottom: 1px solid var(--line);
+    font-size: 12.5px; color: var(--muted); flex-wrap: wrap; }
+  .proc-head b { color: var(--text); font-weight: 600; }
+  .proc-head .spacer { flex: 1; }
+  .proc-head button { padding: 3px 10px; font-size: 12px; }
+  .proc-scroll { flex: 1; min-height: 0; overflow: auto; }
+  .proc-table { width: 100%; border-collapse: collapse; font: 12px/1.35 ui-monospace, Menlo, monospace;
+    font-variant-numeric: tabular-nums; }
+  .proc-table th { position: sticky; top: 0; background: var(--panel-2); color: var(--muted); font-weight: 600;
+    text-align: right; padding: 4px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .proc-table th:first-child, .proc-table td:first-child { text-align: left; }
+  .proc-table td { padding: 1px 10px; text-align: right; white-space: nowrap; }
+  .proc-table td.tree { white-space: pre; overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+  .proc-table tr.proc { cursor: pointer; }
+  .proc-table tr.proc:hover td { background: var(--panel-2); }
+  .proc-table tr.proc td.tree b { color: var(--accent); font-weight: 600; }
+  .proc-table tr.thread td { color: var(--muted); }
+  .proc-table .guide { color: #4a5563; }
+  .proc-table .cmd { color: #6b7684; margin-left: 8px; }
+  .proc-table .tog { display: inline-block; width: 1.2em; color: var(--muted); }
+  .proc-table .mid { color: var(--warn); } .proc-table .near { color: var(--bad); }
+  .proc-msg { padding: 24px; color: var(--muted); text-align: center; }
 
   /* ---------------------------------------------------------- side panel */
   aside { display: flex; flex-direction: column; gap: 12px; min-height: 0; overflow: auto; }
@@ -147,6 +173,7 @@
     .overlays > * { position: static !important; transform: none !important; }
     .overlays > .minimap { position: relative !important; }
     .minimap { width: 130px; }
+    .pane.proc-pane { height: 70vh; }
   }
   @media (max-width: 520px) {
     main { padding: 12px 16px; }
@@ -175,6 +202,7 @@
       <button data-view="split" aria-pressed="false">Camera + depth</button>
       <button data-view="stereo" aria-pressed="false">Stereo pair</button>
       <button data-view="map" aria-pressed="false">SLAM map</button>
+      <button data-view="procs" aria-pressed="false" title="Processes and threads of the running simulation">Processes</button>
       <span class="spacer"></span>
       <button id="grid-toggle" aria-pressed="true" title="G">Distance grid</button>
     </div>
@@ -287,7 +315,7 @@
         <span><kbd>←</kbd><kbd>→</kbd> <kbd>Q</kbd><kbd>E</kbd></span><span>yaw left / right</span>
         <span><kbd>T</kbd> <kbd>L</kbd> <kbd>H</kbd></span><span>take off / land / hold</span>
         <span><kbd>X</kbd> <kbd>B</kbd></span><span>explore / go home (back)</span>
-        <span><kbd>1</kbd>–<kbd>5</kbd> <kbd>V</kbd></span><span>camera / depth / both / stereo pair / SLAM map</span>
+        <span><kbd>1</kbd>–<kbd>6</kbd> <kbd>V</kbd></span><span>camera / depth / both / stereo pair / SLAM map / processes</span>
         <span><kbd>G</kbd> <kbd>M</kbd></span><span>distance grid / overhead map</span>
         <span>🎮</span><span>gamepad, mode 2 (left: climb/yaw, right: move)</span>
       </div>
@@ -356,8 +384,9 @@
     split: [['left', 'Left camera', true], ['depth', 'Depth (SGBM)', true]],
     stereo: [['left', 'Left camera', true], ['right', 'Right camera', false]],
     map: [['map', 'SLAM map · north up', false]],
+    procs: [['procs', 'Processes', false]],
   };
-  const ORDER = ['camera', 'depth', 'split', 'stereo', 'map'];
+  const ORDER = ['camera', 'depth', 'split', 'stereo', 'map', 'procs'];
   let view = 'split';
   let showGrid = true;
   const panes = [];   // {name, el, grid, nosignal}
@@ -375,8 +404,11 @@
     if (needed.has('map')) needed.add('left');  // camera picture-in-picture
     for (const [name, s] of Object.entries(streams)) if (!needed.has(name)) s.stop();
     mapCanvas = null;
+    procPane = null;
+    document.querySelector('.video').classList.toggle('procs-view', v === 'procs');
     for (const [name, label, hover] of VIEWS[v]) {
       if (name === 'map') { buildMapPane(stage, label); continue; }
+      if (name === 'procs') { buildProcPane(stage); continue; }
       const el = document.createElement('div');
       el.className = 'pane';
       el.appendChild(streams[name].img);
@@ -399,6 +431,85 @@
     $('legend').hidden = !needed.has('depth');
     if (state) render(state);
     if (mapCanvas) pollSlam();
+    if (procPane) pollProcs();
+  }
+
+  // ---------------------------------------------------------------- processes view
+  // Process tree of the simulation (rooted at run_sim.sh) with each process's
+  // threads, from /api/procs. Click a process to show / hide its threads.
+  let procPane = null, procTimer = null, procData = null;
+  const procCollapsed = new Set();   // pids whose threads are hidden
+  const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const STATES = { R: 'running', S: 'sleeping', D: 'disk wait', Z: 'zombie', T: 'stopped', t: 'traced', I: 'idle', X: 'dead' };
+  function buildProcPane(stage) {
+    const el = document.createElement('div');
+    el.className = 'pane proc-pane';
+    el.innerHTML = '<div class="proc-head"><span class="sum">Waiting for process list…</span><span class="spacer"></span>'
+      + '<button data-t="expand">Show all threads</button><button data-t="collapse">Hide all threads</button></div>'
+      + '<div class="proc-scroll"><table class="proc-table"><thead><tr><th>Process / thread</th><th>PID</th><th>TID</th>'
+      + '<th>State</th><th>CPU</th><th>Memory</th><th>Threads</th></tr></thead><tbody></tbody></table></div>';
+    el.querySelector('.proc-head').addEventListener('click', (ev) => {
+      const t = ev.target.dataset.t;
+      if (!t || !procData || !procData.tree) return;
+      procCollapsed.clear();
+      if (t === 'collapse') (function walk(n) { procCollapsed.add(n.pid); n.children.forEach(walk); })(procData.tree);
+      drawProcs();
+    });
+    el.querySelector('tbody').addEventListener('click', (ev) => {
+      const tr = ev.target.closest('tr.proc');
+      if (!tr) return;
+      const pid = +tr.dataset.pid;
+      if (procCollapsed.has(pid)) procCollapsed.delete(pid); else procCollapsed.add(pid);
+      drawProcs();
+    });
+    stage.appendChild(el);
+    procPane = el;
+  }
+  async function pollProcs() {
+    clearTimeout(procTimer);
+    if (!procPane) return;
+    try {
+      procData = await (await fetch('/api/procs', { cache: 'no-store' })).json();
+    } catch (e) { procData = { error: 'UI server offline' }; }
+    drawProcs();
+    procTimer = setTimeout(pollProcs, 1000);
+  }
+  function drawProcs() {
+    if (!procPane) return;
+    const d = procData || {};
+    const body = procPane.querySelector('tbody'), sum = procPane.querySelector('.sum');
+    if (d.error || !d.tree) {
+      sum.textContent = d.error || 'Waiting for process list…';
+      body.innerHTML = '';
+      return;
+    }
+    sum.innerHTML = `<b>${d.processes}</b> processes · <b>${d.threads}</b> threads · root PID <b>${d.root}</b>`
+      + ` · ${d.cpus} CPUs · CPU in % of one core`;
+    const cpuCell = (c) => c == null ? '<td>–</td>'
+      : `<td class="${c >= 90 ? 'near' : c >= 50 ? 'mid' : ''}">${c.toFixed(1)} %</td>`;
+    const mem = (kb) => kb >= 1048576 ? (kb / 1048576).toFixed(1) + ' GB' : kb >= 1024 ? (kb / 1024).toFixed(0) + ' MB' : kb + ' kB';
+    const rows = [];
+    // prefix: guide lines inherited from the ancestors; last: is this the last sibling.
+    (function walk(n, prefix, last, top) {
+      const many = n.threads.length > 1, open = many && !procCollapsed.has(n.pid);
+      const branch = top ? '' : (last ? '└─ ' : '├─ ');
+      const tog = many ? (open ? '▾' : '▸') : '';
+      rows.push(`<tr class="proc" data-pid="${n.pid}" title="${esc(n.cmd)}"><td class="tree"><span class="guide">${prefix}${branch}</span>`
+        + `<span class="tog">${tog}</span><b>${esc(n.name)}</b><span class="cmd">${esc(n.cmd)}</span></td>`
+        + `<td>${n.pid}</td><td></td><td title="${STATES[n.state] || ''}">${esc(n.state)}</td>${cpuCell(n.cpu)}`
+        + `<td>${mem(n.rss_kb)}</td><td>${n.threads.length}</td></tr>`);
+      const inner = prefix + (top ? '' : (last ? '   ' : '│  '));
+      if (open) {
+        n.threads.forEach((t, i) => {
+          const lastT = i === n.threads.length - 1 && !n.children.length;
+          rows.push(`<tr class="thread"><td class="tree"><span class="guide">${inner}${lastT ? '└╌ ' : '├╌ '}</span>`
+            + `<span class="tog"></span>${esc(t.name)}${t.tid === n.pid ? ' <span class="cmd">(main)</span>' : ''}</td>`
+            + `<td class="guide">${n.pid}</td><td>${t.tid}</td><td title="${STATES[t.state] || ''}">${esc(t.state)}</td>${cpuCell(t.cpu)}<td></td><td></td></tr>`);
+        });
+      }
+      n.children.forEach((c, i) => walk(c, inner, i === n.children.length - 1, false));
+    })(d.tree, '', true, true);
+    body.innerHTML = rows.join('');
   }
 
   // ---------------------------------------------------------------- SLAM map view
@@ -602,7 +713,7 @@
     else if (k === 'x') command('explore');
     else if (k === 'b') command('home');
     else if (k === 'v') setView(ORDER[(ORDER.indexOf(view) + 1) % ORDER.length]);
-    else if (k >= '1' && k <= '5') setView(ORDER[+k - 1]);
+    else if (k >= '1' && k <= '6') setView(ORDER[+k - 1]);
   });
   window.addEventListener('keyup', (ev) => keys.delete(ev.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());

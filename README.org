@@ -220,8 +220,13 @@ control back from the autonomy. Only one of the two simulations can run at a tim
 
 ** What the web page shows
 
-- *View tabs* (or keys =1=-=5=, =V= to cycle): left camera, colour-coded depth map, both side by
-  side (default), the raw left/right stereo pair, or the *SLAM map*.
+- *View tabs* (or keys =1=-=6=, =V= to cycle): left camera, colour-coded depth map, both side by
+  side (default), the raw left/right stereo pair, the *SLAM map*, or *Processes*.
+- *Processes* (=6=, or http://localhost:8080/?view=procs): the live process tree of the running
+  simulation, rooted at =run_sim.sh= (Gazebo, XRCE-DDS agent, PX4 SITL, =ros2 launch= and each
+  ROS 2 node), with every process's threads below it: PID / TID, state, CPU (% of one core,
+  updated every second), memory and thread count. Click a process to show or hide its threads.
+  Read from =/proc= by =fcs_stereo/proc_tree.py= and served as JSON at =/api/procs=.
 - *SLAM map* (north up, 5 m grid): white = obstacle, blue-grey = free, dark = not seen yet. Drawn
   on top: the drone and its camera's field of view, the path flown (blue), the planned path
   (dashed amber) and its goal, frontiers (magenta), the latest stereo scan (red dots) and the

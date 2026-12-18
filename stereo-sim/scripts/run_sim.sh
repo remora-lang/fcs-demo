@@ -41,6 +41,7 @@ die() { printf '\033[1;31m[stereo-sim] %s\033[0m\n' "$*" >&2; exit 1; }
 
 mkdir -p "$LOG_DIR"
 export PYTHONDONTWRITEBYTECODE=1   # don't write __pycache__ into the mounted repo
+export STEREO_SIM_ROOT_PID=$$      # root of the process tree shown in the web UI's Processes view
 
 # ROS setup scripts reference unset variables, so relax -u while sourcing.
 set +u

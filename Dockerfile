@@ -32,15 +32,12 @@ ENV DEBIAN_FRONTEND=noninteractive \
     LANG=en_US.UTF-8 \
     LC_ALL=en_US.UTF-8 \
     TZ=Etc/UTC \
-    ROS_DISTRO=${ROS_DISTRO} \
-    OPENSSL_FORCE_FIPS_MODE=0 \
-    GIT_SSL_NO_VERIFY=1
+    ROS_DISTRO=${ROS_DISTRO} 
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 
-
-RUN mkdir -p /etc/sudoers.d && echo 'Defaults env_keep += "OPENSSL_FORCE_FIPS_MODE GIT_SSL_NO_VERIFY"' > /etc/sudoers.d/fips-env && \
-    chmod 0440 /etc/sudoers.d/fips-env
+# RUN mkdir -p /etc/sudoers.d && echo 'Defaults env_keep += "OPENSSL_FORCE_FIPS_MODE GIT_SSL_NO_VERIFY"' > /etc/sudoers.d/fips-env && \
+#     chmod 0440 /etc/sudoers.d/fips-env
 
 # ---------------------------------------------------------------------------
 # Base system tools + locale
@@ -54,10 +51,10 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && update-locale LC_ALL=en_US.UTF-8 LANG=en_US.UTF-8 \
     && rm -rf /var/lib/apt/lists/*
 
-RUN echo "random_file = /dev/urandom" >> /etc/wgetrc && \
-    echo "check_certificate = off" >> /etc/wgetrc && \
-    echo "insecure" >> /etc/curlrc && \
-    git config --system http.sslVerify false
+# RUN echo "random_file = /dev/urandom" >> /etc/wgetrc && \
+#     echo "check_certificate = off" >> /etc/wgetrc && \
+#     echo "insecure" >> /etc/curlrc && \
+#    git config --system http.sslVerify false
 
 # ---------------------------------------------------------------------------
 # ROS 2 Jazzy (desktop) + dev tools + OpenCV + Gazebo bridge

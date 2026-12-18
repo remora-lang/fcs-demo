@@ -26,6 +26,7 @@ GET  /api/state              telemetry + depth summary as JSON
 GET  /api/depth_at?x=..&y=.. depth [m] at a point of the left image (x, y in 0..1)
 GET  /api/slam               SLAM pose, trail, planned path, frontiers, map metadata
 GET  /api/map.png            the SLAM occupancy map as an image (north up)
+GET  /api/procs              process / thread hierarchy of the simulation (see proc_tree.py)
 POST /api/command            {"action": "takeoff" | "land" | "hold" | "arm" | "disarm" | "kill"
                                          | "explore" | "home"}
 POST /api/velocity           {"forward": f, "right": r, "up": u, "yaw": y}, each in [-1, 1],
@@ -85,6 +86,7 @@ from nav_msgs.msg import OccupancyGrid, Path
 from sensor_msgs.msg import CompressedImage, Image
 from std_msgs.msg import Float32, Float32MultiArray, String
 
+from . import proc_tree
 from .nav_common import LATCHED_QOS, OCCUPIED_MIN, FREE_MAX, quat_to_yaw
 
 NAN = float('nan')
@@ -815,6 +817,8 @@ def make_handler(node):
                 return self._send(200, {'depth': d})
             if path == '/api/slam':
                 return self._send(200, node.slam_json())
+            if path == '/api/procs':
+                return self._send(200, proc_tree.snapshot())
             if path == '/api/map.png':
                 png = node.map_image()
                 return self._send(200 if png else 404, png or b'', 'image/png' if png else 'text/plain')
