@@ -108,8 +108,8 @@ the =fcs-demo= container; the browser runs on the host, so no X server is needed
 
 ** Run it
 
-1. Build the image once (see above)
-2. From the repository root, =cd versions/simple-sim=, then:
+1. Build the container image (see above)
+2. From the repository root,
    #+begin_src sh
    podman run -it --rm --name fcs-demo -p 8080:8080 --userns=keep-id \
      -v "$PWD/versions/simple-sim:/home/dev/fcs-demo/versions/simple-sim" \
